@@ -7,6 +7,11 @@ imports:
   - ../model/sync_update.dart
   - ../model/matrix_event.dart
   - ../model/children_state.dart
+  - ../model/device_id.dart
+  - ../model/event_id.dart
+  - ../model/room_alias.dart
+  - ../model/room_id.dart
+  - ../model/user_id.dart
 exclude:
   - initialSync # deprecated
   - postPusher # need to add append
