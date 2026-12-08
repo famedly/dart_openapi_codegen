@@ -1,8 +1,8 @@
 diff --git a/data/api/client-server/space_hierarchy.yaml b/data/api/client-server/space_hierarchy.yaml
-index 5f6657a2..41a8af18 100644
+index 5f6657a2..fa840aa7 100644
 --- a/data/api/client-server/space_hierarchy.yaml
 +++ b/data/api/client-server/space_hierarchy.yaml
-@@ -126,13 +126,15 @@ paths:
+@@ -126,13 +126,16 @@ paths:
                                      required:
                                        - origin_server_ts
                              room_type:
@@ -13,6 +13,7 @@ index 5f6657a2..41a8af18 100644
 +                              type: array
 +                              items:
 +                                type: string
++                                format: mx-room-id
                              encryption:
 -                              x-addedInMatrixVersion: "1.15" # Extends room_summary.yaml
 +                              type: string

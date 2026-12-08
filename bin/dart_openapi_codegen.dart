@@ -458,6 +458,11 @@ class SingletonSchema extends Schema {
         fromJson: (x) =>
             '(($x as String).startsWith("mxc://") ? Uri.parse($x as String) : throw Exception("Uri not an mxc URI"))',
         toJson: (x) => '$x.toString()'),
+    'string/mx-room-id': SingletonSchema('RoomId', toQuery: _id),
+    'string/mx-user-id': SingletonSchema('UserId', toQuery: _id),
+    'string/mx-event-id': SingletonSchema('EventId', toQuery: _id),
+    'string/mx-room-alias': SingletonSchema('RoomAlias', toQuery: _id),
+    'string/mx-device-id': SingletonSchema('DeviceId', toQuery: _id),
     'string/byte': SingletonSchema('Uint8List',
         fromJson: _throw, toJson: _throw, toQuery: _throw),
     'integer': SingletonSchema('int'),
@@ -514,6 +519,28 @@ class OptionalSchema extends Schema {
 
 enum ParameterType { path, query, body, header }
 
+// The spec leaves some identifier path parameters without a `format`.
+const _idFormatsByPathParameter = {
+  'roomId': 'mx-room-id',
+  'userId': 'mx-user-id',
+  'eventId': 'mx-event-id',
+  'deviceId': 'mx-device-id',
+};
+
+Map<String, Object?> _withIdFormat(
+    Map<String, Object?> param, Map<String, Object?> schema) {
+  // Either a room ID or an alias, so keep the common String type.
+  if (param['name'] == 'roomIdOrAlias') return {'type': 'string'};
+  final format = _idFormatsByPathParameter[param['name']];
+  if (param['in'] != 'path' ||
+      format == null ||
+      schema['type'] != 'string' ||
+      schema.containsKey('format')) {
+    return schema;
+  }
+  return {...schema, 'format': format};
+}
+
 class Parameter {
   Schema schema;
   ParameterType type;
@@ -528,9 +555,11 @@ class Parameter {
 
   Parameter.fromJson(Map<String, Object?> json, String baseName)
       : schema = Schema.fromJson(
-            json.containsKey('schema')
-                ? json['schema'] as Map<String, Object?>
-                : {...json, 'description': null},
+            _withIdFormat(
+                json,
+                json.containsKey('schema')
+                    ? json['schema'] as Map<String, Object?>
+                    : {...json, 'description': null}),
             className(json['in'] != 'body'
                 ? json['name'] as String
                 : baseName + 'Request'),
