@@ -1,5 +1,5 @@
 diff --git a/data/api/client-server/room_send.yaml b/data/api/client-server/room_send.yaml
-index 7393d440..b0bd292e 100644
+index 40a9d4f..9eaf454 100644
 --- a/data/api/client-server/room_send.yaml
 +++ b/data/api/client-server/room_send.yaml
 @@ -38,6 +38,7 @@ paths:
@@ -8,5 +8,5 @@ index 7393d440..b0bd292e 100644
        operationId: sendMessage
 +      maxBodySize: 60000 # MAX_PDU_SIZE
        security:
-         - accessTokenQuery: []
          - accessTokenBearer: []
+       parameters:
