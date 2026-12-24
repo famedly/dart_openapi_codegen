@@ -1,7 +1,7 @@
 #!/bin/sh -e
 if ! [ -d matrix-spec ]
 then
-git clone https://github.com/matrix-org/matrix-spec.git --branch v1.19 --single-branch
+git clone https://github.com/matrix-org/matrix-spec.git --branch v1.20 --single-branch
 (
 cd matrix-spec
 echo "Applying media upload format patch"
@@ -58,5 +58,10 @@ rm -f matrix.json
 sed 's`](/`](https://spec.matrix.org/unstable/`g' |
 jq '.paths |= with_entries(
   if .key | contains("/room_keys/") or contains("/keys/device_signing") then .key |= sub("/r0/";"/unstable/") else . end
+)
+# Any string can be an avatar URL, and one bad entry must not fail a whole list.
+| walk(
+  if type == "object" and (.avatar_url | type) == "object" and .avatar_url.format == "mx-mxc-uri"
+  then .avatar_url.format = "uri" else . end
 )' \
 > matrix.json

@@ -72,6 +72,9 @@ voidResponse:
   - updateRoomKeysBackup
   - deleteRoomKeysBackup
   - uploadCrossSigningKeys
+  - sendDelayedEvent
+  - cancelDelayedEvent
+  - restartDelayedEvent
 replace:
   - from: ClientEvent
     usedBy: getOneEvent
@@ -221,6 +224,11 @@ rename:
   - from: Rooms
     usedBy: getSpaceHierarchy
     to: SpaceRoomsChunk
+  - from: Error # would hide the Error of dart:core
+    to: ErrorResponse
+  - from: Transport
+    usedBy: getRtcTransports
+    to: RtcTransport
 
   # enums
   - from: SetPresence
