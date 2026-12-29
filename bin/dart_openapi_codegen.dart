@@ -498,8 +498,12 @@ class OptionalSchema extends Schema {
   String dartToQueryEntry(String key, String input) =>
       _nullAwareEntry(key, input, dartToQuery(input));
   @override
-  String dartFromJson(String input) =>
-      '((v) => v != null ? ${inner.dartFromJson('v')} : null)($input)';
+  String dartFromJson(String input) => inner.dartFromJson('v') == 'v'
+      ? input
+      // a plain variable needs no IIFE to be evaluated once and promoted
+      : RegExp(r'^\w+$').hasMatch(input)
+          ? '$input != null ? ${inner.dartFromJson(input)} : null'
+          : '((v) => v != null ? ${inner.dartFromJson('v')} : null)($input)';
   @override
   String dartToJson(String input) => inner.dartToJson(input);
   @override
