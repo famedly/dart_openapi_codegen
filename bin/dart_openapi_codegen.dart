@@ -42,7 +42,6 @@ abstract class Schema {
 
   String dartToQueryEntry(String key, String input) =>
       "${dartCondition(input)}'$key': ${dartToQuery(input)}";
-  bool get dartNeedFinal => false;
 
   List<DefinitionSchema> get definitionSchemas => [];
   void replaceSchema(Schema from, Schema to) {}
@@ -87,7 +86,8 @@ abstract class Schema {
 
   Schema get nonOptional => this;
 
-  static final dynamicSchema = SingletonSchema('Object?');
+  static final dynamicSchema =
+      SingletonSchema('Object?', fromJson: SingletonSchema._id);
   static final voidSchema = SingletonSchema('void',
       fromJson: (x) => 'ignore($x)', toJson: (_) => '{}');
 }
@@ -197,16 +197,7 @@ class ObjectSchema extends DefinitionSchema {
           .join('') +
       '    }';
 
-  String get dartToJsonBody {
-    final declarations = allProperties.entries
-        .where((e) => e.value.schema.dartNeedFinal)
-        .map((e) => variableName(e.key))
-        .map((x) => '    final $x = this.$x;\n')
-        .join('');
-    return declarations.isEmpty
-        ? '=> $dartToJsonMap;'
-        : '{\n$declarations    return $dartToJsonMap;\n  }';
-  }
+  String get dartToJsonBody => '=> $dartToJsonMap;';
 
   @override
   String get definition =>
@@ -227,13 +218,13 @@ class ObjectSchema extends DefinitionSchema {
               '    ${variableName(e.key)} = ${e.value.schema.dartFromJson("json['${e.key}']")}')
           .followedBy([
         if (inheritedAdditionalProperties != null)
-          '    additionalProperties = Map.fromEntries(json.entries.where((e) => ![${allProperties.keys.map((k) => "'$k'").join(', ')}].contains(e.key)).map((e) => MapEntry(e.key, ${inheritedAdditionalProperties!.dartFromJson('e.value')})))'
+          '    additionalProperties = Map.fromEntries(json.entries.where((e) => ![${allProperties.keys.map((k) => "'$k'").join(', ')}].contains(e.key))${inheritedAdditionalProperties!.dartFromJson('e.value') == 'e.value' ? '' : '.map((e) => MapEntry(e.key, ${inheritedAdditionalProperties!.dartFromJson('e.value')}))'})'
       ]).join(',\n') +
       ';\n'
-          '  Map<String, Object?> toJson() $dartToJsonBody\n' +
+          '  ${baseClasses.isNotEmpty ? '@dart.override\n  ' : ''}Map<String, Object?> toJson() $dartToJsonBody\n' +
       dartAllProperties.entries
           .map((e) =>
-              '${e.value.description?.replaceAll(RegExp('^|\n'), '\n  /// ') ?? ''}\n  ${e.value.schema.dartType} ${variableName(e.key)};\n')
+              '${e.value.description?.replaceAll(RegExp('^|\n'), '\n  /// ') ?? ''}\n  ${baseClasses.any((b) => b.dartAllProperties.containsKey(e.key)) ? '@dart.override\n  ' : ''}${e.value.schema.dartType} ${variableName(e.key)};\n')
           .join('') +
       '\n@dart.override\n'
           'bool operator ==(Object other) => identical(this, other) || (other is $dartType && other.runtimeType == runtimeType ${allProperties.keys.isNotEmpty ? '&&' : ''}  ${allProperties.keys.map(
@@ -325,13 +316,15 @@ class MapSchema extends Schema {
   @override
   String? get dartDefault => defaultEmpty ? '{}' : null;
   @override
-  String dartFromJson(String input) => valueSchema != null
+  String dartFromJson(String input) => valueSchema != null &&
+          valueSchema!.dartFromJson('v') != 'v'
       ? '($input as Map<String, Object?>).map((k, v) => MapEntry(k, ${valueSchema!.dartFromJson('v')}))'
       : '$input as Map<String, Object?>';
   @override
-  String dartToJson(String input) => valueSchema != null
-      ? '$input.map((k, v) => MapEntry(k, ${valueSchema!.dartToJson('v')}))'
-      : input;
+  String dartToJson(String input) =>
+      valueSchema != null && valueSchema!.dartToJson('v') != 'v'
+          ? '$input.map((k, v) => MapEntry(k, ${valueSchema!.dartToJson('v')}))'
+          : input;
   @override
   List<DefinitionSchema> get definitionSchemas =>
       valueSchema?.definitionSchemas ?? [];
@@ -368,14 +361,17 @@ class ArraySchema extends Schema {
   @override
   String get dartType => 'List<${items.dartType}>';
   @override
-  String dartFromJson(String input) =>
-      '($input as List).map((v) => ${items.dartFromJson('v')}).toList()';
+  String dartFromJson(String input) => items.dartFromJson('v') == 'v'
+      ? '$input as List<Object?>'
+      : '($input as List).map((v) => ${items.dartFromJson('v')}).toList()';
   @override
-  String dartToJson(String input) =>
-      '$input.map((v) => ${items.dartToJson('v')}).toList()';
+  String dartToJson(String input) => items.dartToJson('v') == 'v'
+      ? input
+      : '$input.map((v) => ${items.dartToJson('v')}).toList()';
   @override
-  String dartToQuery(String input) =>
-      '$input.map((v) => ${items.dartToQuery('v')}).toList()';
+  String dartToQuery(String input) => items.dartToQuery('v') == 'v'
+      ? input
+      : '$input.map((v) => ${items.dartToQuery('v')}).toList()';
   @override
   List<DefinitionSchema> get definitionSchemas => items.definitionSchemas;
 
@@ -456,7 +452,7 @@ class SingletonSchema extends Schema {
         toJson: (x) => '$x.toString()'),
     'string/mx-mxc-uri': SingletonSchema('Uri',
         fromJson: (x) =>
-            '(($x as String).startsWith("mxc://") ? Uri.parse($x as String) : throw Exception("Uri not an mxc URI"))',
+            "(($x as String).startsWith('mxc://') ? Uri.parse($x as String) : throw Exception('Uri not an mxc URI'))",
         toJson: (x) => '$x.toString()'),
     'string/mx-room-id': SingletonSchema('RoomId', toQuery: _id),
     'string/mx-user-id': SingletonSchema('UserId', toQuery: _id),
@@ -488,17 +484,32 @@ class OptionalSchema extends Schema {
       inner.dartType.endsWith('?') ? inner.dartType : '${inner.dartType}?';
   @override
   String dartCondition(String input) => 'if ($input != null) ';
+  // `'key': ?x` resp. `'key': ?x?.toJson()`; `?.` short-circuits the whole chain
+  String _nullAwareEntry(String key, String input, String value) =>
+      value == input
+          ? "'$key': ?$input"
+          : value.startsWith('$input.')
+              ? "'$key': ?$input?${value.substring(input.length)}"
+              : "${dartCondition(input)}'$key': $value";
   @override
-  String dartFromJson(String input) =>
-      '((v) => v != null ? ${inner.dartFromJson('v')} : null)($input)';
+  String dartToJsonEntry(String key, String input) =>
+      _nullAwareEntry(key, input, dartToJson(input));
+  @override
+  String dartToQueryEntry(String key, String input) =>
+      _nullAwareEntry(key, input, dartToQuery(input));
+  @override
+  String dartFromJson(String input) => inner.dartFromJson('v') == 'v'
+      ? input
+      // a plain variable needs no IIFE to be evaluated once and promoted
+      : RegExp(r'^\w+$').hasMatch(input)
+          ? '$input != null ? ${inner.dartFromJson(input)} : null'
+          : '((v) => v != null ? ${inner.dartFromJson('v')} : null)($input)';
   @override
   String dartToJson(String input) => inner.dartToJson(input);
   @override
   String dartToQuery(String input) => inner.dartToQuery(input);
   @override
   List<DefinitionSchema> get definitionSchemas => inner.definitionSchemas;
-  @override
-  bool get dartNeedFinal => true;
   Schema inner;
   OptionalSchema._(this.inner);
 
@@ -727,11 +738,11 @@ class Operation {
         switch (entry.value.explode) {
           case true when entry.value.schema.dartType.startsWith('List'):
             buffer.write(
-                '${entry.value.schema.dartCondition(variableName(entry.key))} "${entry.key}": ${variableName(entry.key)},\n');
+                "'${entry.key}': ${entry.value.schema is OptionalSchema ? '?' : ''}${variableName(entry.key)},\n");
             break;
           case true:
             buffer.write(
-                '${entry.value.schema.dartCondition(variableName(entry.key))} ...${variableName(entry.key)},\n');
+                '...${entry.value.schema is OptionalSchema ? '?' : ''}${variableName(entry.key)},\n');
             break;
           case false:
             buffer.write(
@@ -1005,22 +1016,26 @@ String generateApi(List<Operation> operations) {
     ops +=
         "    final request = Request('${op.method.toUpperCase()}', baseUri!.resolveUri(requestUri));\n";
     if (op.accessToken) {
-      if (op.accessTokenOptional) {
-        ops += 'if(bearerToken != null)';
-      }
-      ops +=
-          "    request.headers['authorization'] = 'Bearer \${bearerToken!}';\n";
+      final setHeader =
+          "request.headers['authorization'] = 'Bearer \${bearerToken!}';";
+      ops += op.accessTokenOptional
+          ? '    if (bearerToken != null) {\n      $setHeader\n    }\n'
+          : '    $setHeader\n';
     }
     for (final e in op.headerParameters.entries) {
-      ops +=
-          "    ${e.value.schema.dartCondition(variableName(e.key))}request.headers['${e.key.toLowerCase()}'] = ${e.value.schema.dartToQuery(variableName(e.key))};\n";
+      final condition = e.value.schema.dartCondition(variableName(e.key));
+      final setHeader =
+          "request.headers['${e.key.toLowerCase()}'] = ${e.value.schema.dartToQuery(variableName(e.key))};";
+      ops += condition.isEmpty
+          ? '    $setHeader\n'
+          : '    $condition{\n      $setHeader\n    }\n';
     }
     ops += op.dartSetBody;
     ops += op.bodySizeCheck;
     ops += '    final response = await httpClient.send(request);\n';
     ops += '    final responseBody = await response.stream.toBytes();\n';
     ops +=
-        '    if (response.statusCode != 200) unexpectedResponse(response, responseBody);\n';
+        '    if (response.statusCode != 200) {\n      unexpectedResponse(response, responseBody);\n    }\n';
     if (op.response == SingletonSchema.map['file']) {
       ops +=
           "    return FileResponse(contentType: response.headers['content-type'], data: responseBody);";

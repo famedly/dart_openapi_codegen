@@ -7,8 +7,5 @@ sed -i'.bakmacoscompat' s/RoomKeysRequired/RoomKeys/g "$1"/api.dart
 cd "$1"
 dart pub get
 flutter pub run build_runner build --delete-conflicting-outputs
-dart fix --apply
 dart format ./
-# add any fixes after formatting
 dart fix --apply
-
