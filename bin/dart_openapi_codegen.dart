@@ -446,7 +446,7 @@ class SingletonSchema extends Schema {
         toJson: (x) => '$x.toString()'),
     'string/mx-mxc-uri': SingletonSchema('Uri',
         fromJson: (x) =>
-            '(($x as String).startsWith("mxc://") ? Uri.parse($x as String) : throw Exception("Uri not an mxc URI"))',
+            "(($x as String).startsWith('mxc://') ? Uri.parse($x as String) : throw Exception('Uri not an mxc URI'))",
         toJson: (x) => '$x.toString()'),
     'string/mx-room-id': SingletonSchema('RoomId', toQuery: _id),
     'string/mx-user-id': SingletonSchema('UserId', toQuery: _id),
@@ -728,7 +728,7 @@ class Operation {
         switch (entry.value.explode) {
           case true when entry.value.schema.dartType.startsWith('List'):
             buffer.write(
-                '"${entry.key}": ${entry.value.schema is OptionalSchema ? '?' : ''}${variableName(entry.key)},\n');
+                "'${entry.key}': ${entry.value.schema is OptionalSchema ? '?' : ''}${variableName(entry.key)},\n");
             break;
           case true:
             buffer.write(
