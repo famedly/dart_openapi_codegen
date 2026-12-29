@@ -1012,22 +1012,26 @@ String generateApi(List<Operation> operations) {
     ops +=
         "    final request = Request('${op.method.toUpperCase()}', baseUri!.resolveUri(requestUri));\n";
     if (op.accessToken) {
-      if (op.accessTokenOptional) {
-        ops += 'if(bearerToken != null)';
-      }
-      ops +=
-          "    request.headers['authorization'] = 'Bearer \${bearerToken!}';\n";
+      final setHeader =
+          "request.headers['authorization'] = 'Bearer \${bearerToken!}';";
+      ops += op.accessTokenOptional
+          ? '    if (bearerToken != null) {\n      $setHeader\n    }\n'
+          : '    $setHeader\n';
     }
     for (final e in op.headerParameters.entries) {
-      ops +=
-          "    ${e.value.schema.dartCondition(variableName(e.key))}request.headers['${e.key.toLowerCase()}'] = ${e.value.schema.dartToQuery(variableName(e.key))};\n";
+      final condition = e.value.schema.dartCondition(variableName(e.key));
+      final setHeader =
+          "request.headers['${e.key.toLowerCase()}'] = ${e.value.schema.dartToQuery(variableName(e.key))};";
+      ops += condition.isEmpty
+          ? '    $setHeader\n'
+          : '    $condition{\n      $setHeader\n    }\n';
     }
     ops += op.dartSetBody;
     ops += op.bodySizeCheck;
     ops += '    final response = await httpClient.send(request);\n';
     ops += '    final responseBody = await response.stream.toBytes();\n';
     ops +=
-        '    if (response.statusCode != 200) unexpectedResponse(response, responseBody);\n';
+        '    if (response.statusCode != 200) {\n      unexpectedResponse(response, responseBody);\n    }\n';
     if (op.response == SingletonSchema.map['file']) {
       ops +=
           "    return FileResponse(contentType: response.headers['content-type'], data: responseBody);";
