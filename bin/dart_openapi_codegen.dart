@@ -42,7 +42,6 @@ abstract class Schema {
 
   String dartToQueryEntry(String key, String input) =>
       "${dartCondition(input)}'$key': ${dartToQuery(input)}";
-  bool get dartNeedFinal => false;
 
   List<DefinitionSchema> get definitionSchemas => [];
   void replaceSchema(Schema from, Schema to) {}
@@ -197,16 +196,7 @@ class ObjectSchema extends DefinitionSchema {
           .join('') +
       '    }';
 
-  String get dartToJsonBody {
-    final declarations = allProperties.entries
-        .where((e) => e.value.schema.dartNeedFinal)
-        .map((e) => variableName(e.key))
-        .map((x) => '    final $x = this.$x;\n')
-        .join('');
-    return declarations.isEmpty
-        ? '=> $dartToJsonMap;'
-        : '{\n$declarations    return $dartToJsonMap;\n  }';
-  }
+  String get dartToJsonBody => '=> $dartToJsonMap;';
 
   @override
   String get definition =>
@@ -510,8 +500,6 @@ class OptionalSchema extends Schema {
   String dartToQuery(String input) => inner.dartToQuery(input);
   @override
   List<DefinitionSchema> get definitionSchemas => inner.definitionSchemas;
-  @override
-  bool get dartNeedFinal => true;
   Schema inner;
   OptionalSchema._(this.inner);
 
