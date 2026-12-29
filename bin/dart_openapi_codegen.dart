@@ -221,10 +221,10 @@ class ObjectSchema extends DefinitionSchema {
           '    additionalProperties = Map.fromEntries(json.entries.where((e) => ![${allProperties.keys.map((k) => "'$k'").join(', ')}].contains(e.key))${inheritedAdditionalProperties!.dartFromJson('e.value') == 'e.value' ? '' : '.map((e) => MapEntry(e.key, ${inheritedAdditionalProperties!.dartFromJson('e.value')}))'})'
       ]).join(',\n') +
       ';\n'
-          '  Map<String, Object?> toJson() $dartToJsonBody\n' +
+          '  ${baseClasses.isNotEmpty ? '@dart.override\n  ' : ''}Map<String, Object?> toJson() $dartToJsonBody\n' +
       dartAllProperties.entries
           .map((e) =>
-              '${e.value.description?.replaceAll(RegExp('^|\n'), '\n  /// ') ?? ''}\n  ${e.value.schema.dartType} ${variableName(e.key)};\n')
+              '${e.value.description?.replaceAll(RegExp('^|\n'), '\n  /// ') ?? ''}\n  ${baseClasses.any((b) => b.dartAllProperties.containsKey(e.key)) ? '@dart.override\n  ' : ''}${e.value.schema.dartType} ${variableName(e.key)};\n')
           .join('') +
       '\n@dart.override\n'
           'bool operator ==(Object other) => identical(this, other) || (other is $dartType && other.runtimeType == runtimeType ${allProperties.keys.isNotEmpty ? '&&' : ''}  ${allProperties.keys.map(
