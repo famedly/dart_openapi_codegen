@@ -86,7 +86,8 @@ abstract class Schema {
 
   Schema get nonOptional => this;
 
-  static final dynamicSchema = SingletonSchema('Object?', fromJson: SingletonSchema._id);
+  static final dynamicSchema =
+      SingletonSchema('Object?', fromJson: SingletonSchema._id);
   static final voidSchema = SingletonSchema('void',
       fromJson: (x) => 'ignore($x)', toJson: (_) => '{}');
 }
@@ -217,7 +218,7 @@ class ObjectSchema extends DefinitionSchema {
               '    ${variableName(e.key)} = ${e.value.schema.dartFromJson("json['${e.key}']")}')
           .followedBy([
         if (inheritedAdditionalProperties != null)
-          '    additionalProperties = Map.fromEntries(json.entries.where((e) => ![${allProperties.keys.map((k) => "'$k'").join(', ')}].contains(e.key)).map((e) => MapEntry(e.key, ${inheritedAdditionalProperties!.dartFromJson('e.value')})))'
+          '    additionalProperties = Map.fromEntries(json.entries.where((e) => ![${allProperties.keys.map((k) => "'$k'").join(', ')}].contains(e.key))${inheritedAdditionalProperties!.dartFromJson('e.value') == 'e.value' ? '' : '.map((e) => MapEntry(e.key, ${inheritedAdditionalProperties!.dartFromJson('e.value')}))'})'
       ]).join(',\n') +
       ';\n'
           '  Map<String, Object?> toJson() $dartToJsonBody\n' +
@@ -315,13 +316,15 @@ class MapSchema extends Schema {
   @override
   String? get dartDefault => defaultEmpty ? '{}' : null;
   @override
-  String dartFromJson(String input) => valueSchema != null
+  String dartFromJson(String input) => valueSchema != null &&
+          valueSchema!.dartFromJson('v') != 'v'
       ? '($input as Map<String, Object?>).map((k, v) => MapEntry(k, ${valueSchema!.dartFromJson('v')}))'
       : '$input as Map<String, Object?>';
   @override
-  String dartToJson(String input) => valueSchema != null
-      ? '$input.map((k, v) => MapEntry(k, ${valueSchema!.dartToJson('v')}))'
-      : input;
+  String dartToJson(String input) =>
+      valueSchema != null && valueSchema!.dartToJson('v') != 'v'
+          ? '$input.map((k, v) => MapEntry(k, ${valueSchema!.dartToJson('v')}))'
+          : input;
   @override
   List<DefinitionSchema> get definitionSchemas =>
       valueSchema?.definitionSchemas ?? [];
@@ -358,14 +361,17 @@ class ArraySchema extends Schema {
   @override
   String get dartType => 'List<${items.dartType}>';
   @override
-  String dartFromJson(String input) =>
-      '($input as List).map((v) => ${items.dartFromJson('v')}).toList()';
+  String dartFromJson(String input) => items.dartFromJson('v') == 'v'
+      ? '$input as List<Object?>'
+      : '($input as List).map((v) => ${items.dartFromJson('v')}).toList()';
   @override
-  String dartToJson(String input) =>
-      '$input.map((v) => ${items.dartToJson('v')}).toList()';
+  String dartToJson(String input) => items.dartToJson('v') == 'v'
+      ? input
+      : '$input.map((v) => ${items.dartToJson('v')}).toList()';
   @override
-  String dartToQuery(String input) =>
-      '$input.map((v) => ${items.dartToQuery('v')}).toList()';
+  String dartToQuery(String input) => items.dartToQuery('v') == 'v'
+      ? input
+      : '$input.map((v) => ${items.dartToQuery('v')}).toList()';
   @override
   List<DefinitionSchema> get definitionSchemas => items.definitionSchemas;
 
