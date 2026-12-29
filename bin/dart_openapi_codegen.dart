@@ -488,6 +488,19 @@ class OptionalSchema extends Schema {
       inner.dartType.endsWith('?') ? inner.dartType : '${inner.dartType}?';
   @override
   String dartCondition(String input) => 'if ($input != null) ';
+  // `'key': ?x` resp. `'key': ?x?.toJson()`; `?.` short-circuits the whole chain
+  String _nullAwareEntry(String key, String input, String value) =>
+      value == input
+          ? "'$key': ?$input"
+          : value.startsWith('$input.')
+              ? "'$key': ?$input?${value.substring(input.length)}"
+              : "${dartCondition(input)}'$key': $value";
+  @override
+  String dartToJsonEntry(String key, String input) =>
+      _nullAwareEntry(key, input, dartToJson(input));
+  @override
+  String dartToQueryEntry(String key, String input) =>
+      _nullAwareEntry(key, input, dartToQuery(input));
   @override
   String dartFromJson(String input) =>
       '((v) => v != null ? ${inner.dartFromJson('v')} : null)($input)';
@@ -727,11 +740,11 @@ class Operation {
         switch (entry.value.explode) {
           case true when entry.value.schema.dartType.startsWith('List'):
             buffer.write(
-                '${entry.value.schema.dartCondition(variableName(entry.key))} "${entry.key}": ${variableName(entry.key)},\n');
+                '"${entry.key}": ${entry.value.schema is OptionalSchema ? '?' : ''}${variableName(entry.key)},\n');
             break;
           case true:
             buffer.write(
-                '${entry.value.schema.dartCondition(variableName(entry.key))} ...${variableName(entry.key)},\n');
+                '...${entry.value.schema is OptionalSchema ? '?' : ''}${variableName(entry.key)},\n');
             break;
           case false:
             buffer.write(
