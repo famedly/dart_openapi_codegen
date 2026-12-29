@@ -86,7 +86,7 @@ abstract class Schema {
 
   Schema get nonOptional => this;
 
-  static final dynamicSchema = SingletonSchema('Object?');
+  static final dynamicSchema = SingletonSchema('Object?', fromJson: SingletonSchema._id);
   static final voidSchema = SingletonSchema('void',
       fromJson: (x) => 'ignore($x)', toJson: (_) => '{}');
 }
